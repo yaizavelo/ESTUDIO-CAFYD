@@ -30,4 +30,4 @@ export async function extraerTexto(file) {
   return ''
 }
 
-export const ACEPTADOS = '.pdf,.docx,.txt,.md,.csv,image/png,image/jpeg,image/webp'
+export const ACEPTADOS = '.pdf,.docx,.txt,.md,.csv,image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm'

@@ -4,6 +4,7 @@ import { fn, nombreSeguro, NIVELES, sb, TIPOS } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { ACEPTADOS, extraerTexto } from '../lib/extraer'
 import { Aviso, Cargando, Chips, Vacio } from '../components/comunes'
+import ModelosER from '../components/ModelosER'
 
 export default function Asignatura() {
   const { id } = useParams()
@@ -36,6 +37,7 @@ export default function Asignatura() {
 
   if (!m) return <Cargando />
   const a = m.asignaturas
+  const esTecnologia = /tecnolog/i.test(a.nombre)
 
   return (
     <div className="pagina">
@@ -52,9 +54,14 @@ export default function Asignatura() {
         </label>
       </div>
 
-      <Chips opciones={{ materiales: 'Materiales', archivos: `Archivos (${archivos.length})` }} valor={pestana} onChange={setPestana} />
+      <Chips opciones={{
+        materiales: 'Materiales',
+        ...(esTecnologia ? { er: '🧩 Modelos E-R' } : {}),
+        archivos: `Archivos (${archivos.length})`,
+      }} valor={pestana} onChange={setPestana} />
       {pestana === 'materiales' && <Materiales m={m} archivos={archivos} />}
       {pestana === 'archivos' && <Archivos m={m} archivos={archivos} recargar={cargar} />}
+      {pestana === 'er' && esTecnologia && <ModelosER m={m} archivos={archivos} />}
 
       <button className="peligro" onClick={quitar}>Quitar asignatura</button>
     </div>

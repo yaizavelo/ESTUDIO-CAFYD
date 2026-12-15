@@ -60,7 +60,9 @@ export const MODELO = Deno.env.get("IA_MODEL") ??
 async function gemini(body: any) {
   const parte = (b: any) =>
     b.type === "text" ? { text: b.text }
-    : b.type === "document" || b.type === "image" ? { inlineData: { mimeType: b.source.media_type, data: b.source.data } }
+    : b.type === "document" || b.type === "image" || b.type === "video"
+      ? { inlineData: { mimeType: b.source.media_type, data: b.source.data } }
+    : b.type === "youtube" ? { fileData: { fileUri: b.url } }
     : null;
   const contents = (body.messages ?? []).map((m: any) => ({
     role: m.role === "assistant" ? "model" : "user",

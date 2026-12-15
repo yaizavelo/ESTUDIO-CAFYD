@@ -114,3 +114,32 @@ button:disabled { opacity: 0.5; cursor: default; }
 .login { max-width: 420px; margin: 0 auto; padding: 40px 20px; display: flex; flex-direction: column; gap: 12px; text-align: center; }
 .login .tarjeta { text-align: left; }
 .logo { font-size: 3rem; }
+
+/* ===== Editor E-R ===== */
+.er { display: flex; flex-direction: column; gap: 8px; }
+.er-barra { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.er-barra button { padding: 9px 12px; font-size: 0.9rem; }
+.er-zoom { margin-left: auto; display: flex; gap: 2px; }
+.er-aviso { background: #fff4dc; color: var(--ambar); padding: 8px 12px; border-radius: 10px; margin: 0; font-size: 0.9rem; }
+.er-lienzo { position: relative; overflow: auto; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio); -webkit-overflow-scrolling: touch; }
+.er-lienzo svg { display: block; }
+.er-vacio { position: absolute; top: 40%; left: 0; right: 0; text-align: center; color: var(--suave); pointer-events: none; }
+.er-punto { fill: var(--borde); }
+.er-linea { stroke: var(--texto); stroke-width: 2; }
+.er-card { font: 600 15px system-ui, sans-serif; fill: var(--verde); paint-order: stroke; stroke: var(--tarjeta); stroke-width: 5px; }
+.er-entidad, .er-rombo { cursor: grab; touch-action: none; }
+.er-caja { fill: var(--tarjeta); stroke: var(--texto); stroke-width: 2; }
+.er-caja-debil { fill: none; stroke: var(--texto); stroke-width: 1.5; }
+.er-entidad.elegido .er-caja, .er-rombo.elegido polygon { stroke: var(--verde); stroke-width: 4; }
+.er-nombre { font: 700 16px system-ui, sans-serif; fill: var(--texto); }
+.er-separador { stroke: var(--borde); stroke-width: 1.5; }
+.er-atr { font: 14px system-ui, sans-serif; fill: var(--texto); }
+.er-atr.pk { text-decoration: underline; font-weight: 600; }
+.er-rombo polygon { fill: var(--verde-claro); stroke: var(--verde); stroke-width: 2; }
+.er-nombre-rel { font: 700 13px system-ui, sans-serif; fill: var(--texto); }
+.er-atr-rel { font: italic 13px system-ui, sans-serif; fill: var(--suave); }
+.er-panel { border-color: var(--verde); }
+.er-fila-atr { display: flex; gap: 4px; align-items: center; }
+.er-fila-atr input { flex: 1; min-width: 80px; }
+.er-fila-atr .chip { padding: 6px 8px; font-size: 0.78rem; }
+details summary { cursor: pointer; }

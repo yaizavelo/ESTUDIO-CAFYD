@@ -8,6 +8,7 @@ import Material from './pages/Material'
 import Profesor from './pages/Profesor'
 import Repaso from './pages/Repaso'
 import Perfil from './pages/Perfil'
+import EjercicioER from './pages/EjercicioER'
 
 export default function App() {
   const { sesion } = useSesion()
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/material/:id/profesor" element={<Profesor />} />
           <Route path="/repaso" element={<Repaso />} />
           <Route path="/perfil" element={<Perfil />} />
+          <Route path="/er/:id" element={<EjercicioER />} />
         </Routes>
       </main>
       <nav className="barra">
