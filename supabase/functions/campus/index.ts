@@ -41,7 +41,7 @@ Deno.serve(manejar(async (req) => {
 
   switch (body.accion) {
     case "conectar": {
-      let ultimoError = "No se pudo conectar con el campus virtual";
+      const errores: string[] = [];
       for (const base of SITIOS) {
         try {
           let token: string = body.token?.trim();
@@ -61,10 +61,10 @@ Deno.serve(manejar(async (req) => {
           await admin.from("perfiles").update({ campus_conectado: true, id_campus_virtual: info.userid }).eq("id", user.id);
           return json({ ok: true, nombre: info.fullname, sitio: base });
         } catch (e) {
-          ultimoError = (e as Error).message;
+          errores.push(`${new URL(base).host} → ${(e as Error).message.replace("Campus virtual: ", "")}`);
         }
       }
-      throw new HttpError(400, ultimoError);
+      throw new HttpError(400, `No se pudo conectar. ${errores.join(" | ")}`);
     }
     case "desconectar": {
       await admin.from("credenciales_campus").delete().eq("usuario_id", user.id);
