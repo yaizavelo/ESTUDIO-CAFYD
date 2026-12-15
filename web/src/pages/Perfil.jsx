@@ -83,13 +83,13 @@ function CampusVirtual({ conectado, onCambio }) {
           <Chips opciones={{ token: 'Con clave de seguridad', usuario: 'Con usuario y contraseña' }} valor={modo} onChange={setModo} />
           {modo === 'token' ? (
             <>
-              <p className="nota">En <a href="https://moodle.udc.es/user/managetoken.php" target="_blank" rel="noreferrer">moodle.udc.es › Preferencias › Claves de seguridad</a>, copia la clave del servicio «Moodle mobile web service» y pégala aquí.</p>
+              <p className="nota">En <a href="https://udconline.udc.gal/user/managetoken.php" target="_blank" rel="noreferrer">udconline.udc.gal › Preferencias › Claves de seguridad</a>, copia la clave del servicio «Moodle mobile web service» y pégala aquí. La clave de «RSS» no sirve.</p>
               <label>Clave<input value={token} onChange={(e) => setToken(e.target.value)} required /></label>
             </>
           ) : (
             <>
               <p className="nota">Tu contraseña se usa una sola vez para obtener una clave de acceso y no se guarda. Si la UDC usa inicio de sesión único, esta opción puede no funcionar: usa la clave de seguridad.</p>
-              <label>Usuario UDC<input value={usuario} onChange={(e) => setUsuario(e.target.value)} required /></label>
+              <label>Usuario UDC (prueba también con el correo completo)<input value={usuario} onChange={(e) => setUsuario(e.target.value)} required /></label>
               <label>Contraseña<input type="password" value={contrasena} onChange={(e) => setContrasena(e.target.value)} required /></label>
             </>
           )}

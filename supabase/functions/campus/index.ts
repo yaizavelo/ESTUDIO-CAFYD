@@ -2,10 +2,8 @@
 // Nunca guardamos la contraseña: se cambia por un token que se guarda cifrado.
 import { adminClient, cifrar, descifrar, HttpError, json, manejar, userClient } from "../_shared/comun.ts";
 
-// La UDC tiene dos Moodle: moodle.udc.es (grados) y udconline.udc.gal. Se prueban los dos.
-const SITIOS = Deno.env.get("MOODLE_URL")
-  ? [Deno.env.get("MOODLE_URL")!.replace(/\/$/, "")]
-  : ["https://moodle.udc.es", "https://udconline.udc.gal"];
+// Campus virtual de la UDC (Open LMS, basado en Moodle)
+const SITIOS = [(Deno.env.get("MOODLE_URL") ?? "https://udconline.udc.gal").replace(/\/$/, "")];
 
 type Acceso = { base: string; token: string };
 
