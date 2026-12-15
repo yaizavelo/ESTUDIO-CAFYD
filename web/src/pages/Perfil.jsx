@@ -83,7 +83,7 @@ function CampusVirtual({ conectado, onCambio }) {
           <Chips opciones={{ token: 'Con clave de seguridad', usuario: 'Con usuario y contraseña' }} valor={modo} onChange={setModo} />
           {modo === 'token' ? (
             <>
-              <p className="nota">En <a href="https://udconline.udc.gal/user/managetoken.php" target="_blank" rel="noreferrer">udconline.udc.gal › Preferencias › Claves de seguridad</a>, copia la clave del servicio «Moodle mobile web service» y pégala aquí.</p>
+              <p className="nota">En <a href="https://moodle.udc.es/user/managetoken.php" target="_blank" rel="noreferrer">moodle.udc.es › Preferencias › Claves de seguridad</a>, copia la clave del servicio «Moodle mobile web service» y pégala aquí.</p>
               <label>Clave<input value={token} onChange={(e) => setToken(e.target.value)} required /></label>
             </>
           ) : (

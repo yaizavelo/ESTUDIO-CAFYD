@@ -2,12 +2,17 @@
 // Nunca guardamos la contraseña: se cambia por un token que se guarda cifrado.
 import { adminClient, cifrar, descifrar, HttpError, json, manejar, userClient } from "../_shared/comun.ts";
 
-const MOODLE = (Deno.env.get("MOODLE_URL") ?? "https://udconline.udc.gal").replace(/\/$/, "");
+// La UDC tiene dos Moodle: moodle.udc.es (grados) y udconline.udc.gal. Se prueban los dos.
+const SITIOS = Deno.env.get("MOODLE_URL")
+  ? [Deno.env.get("MOODLE_URL")!.replace(/\/$/, "")]
+  : ["https://moodle.udc.es", "https://udconline.udc.gal"];
 
-async function ws(token: string, funcion: string, params: Record<string, string | number> = {}) {
+type Acceso = { base: string; token: string };
+
+async function ws({ base, token }: Acceso, funcion: string, params: Record<string, string | number> = {}) {
   const body = new URLSearchParams({ wstoken: token, wsfunction: funcion, moodlewsrestformat: "json" });
   for (const [k, v] of Object.entries(params)) body.set(k, String(v));
-  const r = await fetch(`${MOODLE}/webservice/rest/server.php`, { method: "POST", body });
+  const r = await fetch(`${base}/webservice/rest/server.php`, { method: "POST", body });
   const data = await r.json();
   if (data?.exception) throw new HttpError(400, `Campus virtual: ${data.message}`);
   return data;
@@ -27,30 +32,39 @@ Deno.serve(manejar(async (req) => {
   const admin = adminClient();
   const body = await req.json();
 
-  async function miToken() {
+  async function miToken(): Promise<Acceso> {
     const { data } = await admin.from("credenciales_campus").select("token_cifrado").eq("usuario_id", user.id).maybeSingle();
     if (!data) throw new HttpError(400, "Primero conecta tu cuenta del campus virtual en Perfil");
-    return descifrar(data.token_cifrado);
+    const texto = await descifrar(data.token_cifrado);
+    try { return JSON.parse(texto); } catch { return { base: SITIOS[0], token: texto }; }
   }
 
   switch (body.accion) {
     case "conectar": {
-      let token: string = body.token?.trim();
-      if (!token) {
-        // Intercambio usuario/contraseña -> token (la contraseña no se guarda)
-        const u = new URL(`${MOODLE}/login/token.php`);
-        const r = await fetch(u, {
-          method: "POST",
-          body: new URLSearchParams({ username: body.usuario ?? "", password: body.contrasena ?? "", service: "moodle_mobile_app" }),
-        });
-        const d = await r.json();
-        if (!d.token) throw new HttpError(400, d.error ?? "No se pudo iniciar sesión en el campus. Prueba con la clave de seguridad (token).");
-        token = d.token;
+      let ultimoError = "No se pudo conectar con el campus virtual";
+      for (const base of SITIOS) {
+        try {
+          let token: string = body.token?.trim();
+          if (!token) {
+            // Intercambio usuario/contraseña -> token (la contraseña no se guarda)
+            const r = await fetch(`${base}/login/token.php`, {
+              method: "POST",
+              body: new URLSearchParams({ username: body.usuario ?? "", password: body.contrasena ?? "", service: "moodle_mobile_app" }),
+            });
+            const d = await r.json();
+            if (!d.token) throw new HttpError(400, d.error ?? "Usuario o contraseña no válidos");
+            token = d.token;
+          }
+          const acceso = { base, token };
+          const info = await ws(acceso, "core_webservice_get_site_info");
+          await admin.from("credenciales_campus").upsert({ usuario_id: user.id, token_cifrado: await cifrar(JSON.stringify(acceso)), actualizado: new Date().toISOString() });
+          await admin.from("perfiles").update({ campus_conectado: true, id_campus_virtual: info.userid }).eq("id", user.id);
+          return json({ ok: true, nombre: info.fullname, sitio: base });
+        } catch (e) {
+          ultimoError = (e as Error).message;
+        }
       }
-      const info = await ws(token, "core_webservice_get_site_info");
-      await admin.from("credenciales_campus").upsert({ usuario_id: user.id, token_cifrado: await cifrar(token), actualizado: new Date().toISOString() });
-      await admin.from("perfiles").update({ campus_conectado: true, id_campus_virtual: info.userid }).eq("id", user.id);
-      return json({ ok: true, nombre: info.fullname });
+      throw new HttpError(400, ultimoError);
     }
     case "desconectar": {
       await admin.from("credenciales_campus").delete().eq("usuario_id", user.id);
@@ -102,7 +116,7 @@ Deno.serve(manejar(async (req) => {
       if (!rec.nombre_fichero) throw new HttpError(400, "Este recurso es un enlace, no un archivo");
       const token = await miToken();
       const url = new URL(rec.url_moodle);
-      url.searchParams.set("token", token);
+      url.searchParams.set("token", token.token);
       const r = await fetch(url);
       if (!r.ok) throw new HttpError(400, "No se pudo descargar el archivo del campus");
       const blob = await r.blob();
