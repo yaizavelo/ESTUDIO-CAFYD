@@ -1,0 +1,37 @@
+import { createClient } from '@supabase/supabase-js'
+
+// Estas claves son públicas (la seguridad la ponen las políticas RLS de la base de datos)
+const URL_SB = import.meta.env.VITE_SUPABASE_URL || 'https://cpeetqdwhzfdyyrejyyy.supabase.co'
+const KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_BkpPWCFeEeC08R8ksF7OHQ_YTgohcmZ'
+
+export const sb = createClient(URL_SB, KEY)
+
+// Llama a una función del servidor y devuelve un error legible
+export async function fn(nombre, body) {
+  const { data, error } = await sb.functions.invoke(nombre, { body })
+  if (error) {
+    let msg = error.message
+    try {
+      const j = await error.context.json()
+      msg = j.error || msg
+    } catch { /* sin cuerpo */ }
+    throw new Error(msg)
+  }
+  return data
+}
+
+export const NIVELES = {
+  aprobado: 'Aprobado',
+  notable: 'Notable',
+  matricula: 'Matrícula de honor',
+}
+
+export const TIPOS = {
+  apuntes: { nombre: 'Apuntes', icono: '📝' },
+  test: { nombre: 'Test', icono: '✅' },
+  desarrollo: { nombre: 'Desarrollo', icono: '✍️' },
+  podcast: { nombre: 'Podcast', icono: '🎧' },
+  flashcards: { nombre: 'Flashcards', icono: '🃏' },
+}
+
+export const nombreSeguro = (n) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]/g, '_')
