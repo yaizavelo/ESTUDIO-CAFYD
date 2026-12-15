@@ -1,7 +1,7 @@
 // Genera apuntes, test, preguntas de desarrollo, flashcards o guion de podcast
 // a partir de los archivos del alumno, al nivel elegido, con "pinceladas" citadas.
 import {
-  adminClient, aBase64, claude, extraerJSON, HttpError, json, manejar, NIVELES, recortar, textoDe, userClient,
+  adminClient, aBase64, claude, extraerJSON, HttpError, json, manejar, NIVELES, PROVEEDOR, recortar, textoDe, userClient,
 } from "../_shared/comun.ts";
 
 const CANTIDAD: Record<string, Record<string, number>> = {
@@ -10,7 +10,10 @@ const CANTIDAD: Record<string, Record<string, number>> = {
   flashcards: { aprobado: 20, notable: 35, matricula: 50 },
 };
 
-const FUENTES_INSTR = `
+const FUENTES_INSTR = PROVEEDOR === "gemini"
+  ? `
+PINCELADAS: añade 2–4 "pinceladas" breves con conocimiento científico consolidado que complemente los archivos y sea útil para el examen. Nunca contradigas los apuntes del profesor. NO inventes referencias, autores ni enlaces: la lista de fuentes debe quedar vacía ([]).`
+  : `
 PINCELADAS: además del contenido de los archivos, usa la búsqueda web (máximo 3 búsquedas) para añadir 2–4 "pinceladas": datos o ideas complementarias, breves y relevantes para el examen, sacadas de artículos de divulgación o científicos fiables (revistas, universidades, organismos oficiales). Nunca contradigas los apuntes del profesor; si una fuente difiere, indícalo como matiz.
 Cada pincelada debe llevar su número de fuente [1], [2]… y al final debes incluir la lista de fuentes usadas.`;
 
@@ -99,7 +102,7 @@ async function generar(materialId: string, tipo: string, nivel: string, asig: an
         `Eres un profesor experto del Grado en Ciencias de la Actividad Física y del Deporte de la Universidade da Coruña (UDC). ` +
         `Asignatura: ${asig.nombre} (${asig.curso}.º curso). Preparas material de estudio a nivel universitario exigente, en español, ` +
         `basándote SOBRE TODO en los archivos del alumno (apuntes y materiales del profesor). ${NIVELES[nivel]}`,
-      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }],
+      ...(PROVEEDOR === "claude" ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }] } : {}),
       messages: [{ role: "user", content: bloques }],
     });
 
@@ -146,7 +149,7 @@ async function generar(materialId: string, tipo: string, nivel: string, asig: an
 
     // Guardar solo fuentes reales (devueltas por la búsqueda)
     for (const f of fuentes) {
-      if (!f?.url || (urlsReales.size && !urlsReales.has(f.url))) continue;
+      if (!f?.url || !urlsReales.has(f.url)) continue;
       const { data: fuente } = await admin.from("fuentes_externas")
         .upsert({ titulo: f.titulo ?? f.url, doi_o_url: f.url, tipo: f.tipo === "cientifico" ? "cientifico" : "divulgacion" },
           { onConflict: "doi_o_url" })

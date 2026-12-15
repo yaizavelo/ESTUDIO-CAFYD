@@ -51,12 +51,42 @@ export function manejar(fn: (req: Request) => Promise<Response>) {
   };
 }
 
-// ---------- Claude ----------
-export const MODELO = Deno.env.get("CLAUDE_MODEL") ?? "claude-sonnet-5-5";
+// ---------- IA: Gemini (gratis) si hay GEMINI_API_KEY; si no, Claude ----------
+export const PROVEEDOR = Deno.env.get("GEMINI_API_KEY") ? "gemini" : "claude";
+export const MODELO = Deno.env.get("IA_MODEL") ??
+  (PROVEEDOR === "gemini" ? "gemini-3.8-flash" : Deno.env.get("CLAUDE_MODEL") ?? "claude-sonnet-5-5");
+
+// Traduce una petición en formato Claude a Gemini y devuelve la respuesta en formato Claude
+async function gemini(body: any) {
+  const parte = (b: any) =>
+    b.type === "text" ? { text: b.text }
+    : b.type === "document" || b.type === "image" ? { inlineData: { mimeType: b.source.media_type, data: b.source.data } }
+    : null;
+  const contents = (body.messages ?? []).map((m: any) => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: typeof m.content === "string" ? [{ text: m.content }] : m.content.map(parte).filter(Boolean),
+  }));
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
+    method: "POST",
+    headers: { "x-goog-api-key": Deno.env.get("GEMINI_API_KEY")!, "content-type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: body.system ? { parts: [{ text: body.system }] } : undefined,
+      contents,
+      generationConfig: { maxOutputTokens: body.max_tokens },
+    }),
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(`Gemini: ${data?.error?.message ?? r.status}`);
+  const texto = (data.candidates?.[0]?.content?.parts ?? [])
+    .filter((p: any) => !p.thought).map((p: any) => p.text ?? "").join("");
+  if (!texto) throw new Error("La IA no devolvió respuesta (puede que se haya alcanzado el límite gratuito de hoy)");
+  return { content: [{ type: "text", text: texto }] };
+}
 
 export async function claude(body: Record<string, unknown>) {
+  if (PROVEEDOR === "gemini") return gemini(body);
   const key = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!key) throw new HttpError(500, "Falta el secreto ANTHROPIC_API_KEY en Supabase");
+  if (!key) throw new HttpError(500, "Falta el secreto GEMINI_API_KEY en Supabase");
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
