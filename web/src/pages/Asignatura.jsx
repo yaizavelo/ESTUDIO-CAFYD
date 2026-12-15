@@ -52,10 +52,9 @@ export default function Asignatura() {
         </label>
       </div>
 
-      <Chips opciones={{ materiales: 'Materiales', archivos: `Archivos (${archivos.length})`, campus: 'Campus virtual' }} valor={pestana} onChange={setPestana} />
+      <Chips opciones={{ materiales: 'Materiales', archivos: `Archivos (${archivos.length})` }} valor={pestana} onChange={setPestana} />
       {pestana === 'materiales' && <Materiales m={m} archivos={archivos} />}
       {pestana === 'archivos' && <Archivos m={m} archivos={archivos} recargar={cargar} />}
-      {pestana === 'campus' && <Campus m={m} recargar={cargar} />}
 
       <button className="peligro" onClick={quitar}>Quitar asignatura</button>
     </div>
@@ -100,7 +99,7 @@ function Materiales({ m, archivos }) {
           ✨ Crear material de estudio
         </button>
       )}
-      {!archivos.length && <Vacio>Sube primero tus apuntes en «Archivos» o impórtalos del campus virtual.</Vacio>}
+      {!archivos.length && <Vacio>Sube primero tus apuntes en «Archivos» (puedes descargarlos de udconline).</Vacio>}
       {creando && (
         <form className="tarjeta" onSubmit={generar}>
           <h3>Nuevo material</h3>
@@ -201,92 +200,6 @@ function Archivos({ m, archivos, recargar }) {
           </div>
         ))}
       </div>
-    </>
-  )
-}
-
-const TIPOS_RECURSO = { bibliografia: '📚 Bibliografía', infografia: '🖼️ Infografías', lectura: '📖 Lecturas', archivo: '📄 Archivos', enlace: '🔗 Enlaces' }
-
-function Campus({ m, recargar }) {
-  const { perfil } = useSesion()
-  const [recursos, setRecursos] = useState(null)
-  const [cursos, setCursos] = useState(null)
-  const [estado, setEstado] = useState('')
-  const [error, setError] = useState(null)
-  const a = m.asignaturas
-
-  async function cargar() {
-    const { data } = await sb.from('recursos_campus').select('*').eq('asignatura_id', a.id)
-      .order('destacado', { ascending: false }).order('titulo')
-    setRecursos(data || [])
-  }
-  useEffect(() => { cargar() }, [a.id])
-
-  async function accion(texto, f) {
-    setError(null)
-    setEstado(texto)
-    try { await f() } catch (err) { setError(err) }
-    setEstado('')
-  }
-
-  if (!perfil?.campus_conectado) {
-    return <div className="tarjeta"><p>Conecta tu cuenta del campus virtual para traer bibliografía, infografías, lecturas y archivos de esta asignatura.</p><Link className="primario boton" to="/perfil">Conectar en Perfil</Link></div>
-  }
-
-  const verCursos = () => accion('Buscando tus cursos…', async () => setCursos((await fn('campus', { accion: 'cursos' })).cursos))
-  const vincular = (c) => accion('Vinculando…', async () => {
-    const { data, error } = await sb.from('asignaturas').update({ id_curso_moodle: c.id }).eq('id', a.id).select()
-    if (error) throw error
-    if (!data?.length) throw new Error('Solo quien creó la asignatura en la app puede vincularla. Pídeselo o crea la tuya propia.')
-    setCursos(null)
-    recargar()
-  })
-  const sincronizar = () => accion('Sincronizando con el campus…', async () => { await fn('campus', { accion: 'sincronizar', asignatura_id: a.id }); await cargar() })
-  const importar = (r) => accion(`Importando ${r.titulo}…`, async () => {
-    const { archivo } = await fn('campus', { accion: 'importar', recurso_id: r.id, matricula_id: m.id })
-    // Leer el texto en el dispositivo para que la IA trabaje más rápido
-    const { data } = await sb.storage.from('archivos').download(archivo.ruta_storage)
-    if (data) {
-      const texto = await extraerTexto(new File([data], archivo.nombre, { type: archivo.tipo_mime || data.type }))
-      if (texto) await sb.from('archivos').update({ texto_extraido: texto }).eq('id', archivo.id)
-    }
-    recargar()
-  })
-  const abrir = (r) => window.open(r.url_moodle.replace('/webservice/pluginfile.php', '/pluginfile.php'), '_blank')
-
-  return (
-    <>
-      {!a.id_curso_moodle ? (
-        <div className="tarjeta">
-          <p>Esta asignatura aún no está vinculada a su curso del campus virtual.</p>
-          {!cursos && <button className="primario" onClick={verCursos}>Elegir curso del campus</button>}
-          {cursos?.map((c) => (
-            <div key={c.id} className="fila"><span>{c.nombre}</span><button className="secundario" onClick={() => vincular(c)}>Vincular</button></div>
-          ))}
-        </div>
-      ) : (
-        <button className="primario" onClick={sincronizar} disabled={!!estado}>🔄 Sincronizar con el campus</button>
-      )}
-      {estado && <Cargando texto={estado} />}
-      <Aviso error={error} />
-      {recursos && recursos.length === 0 && a.id_curso_moodle && <Vacio>Pulsa «Sincronizar» para traer los recursos.</Vacio>}
-      {recursos && Object.entries(TIPOS_RECURSO).map(([t, nombre]) => {
-        const grupo = recursos.filter((r) => r.tipo === t)
-        if (!grupo.length) return null
-        return (
-          <div key={t} className="lista">
-            <h3>{nombre}</h3>
-            {grupo.map((r) => (
-              <div key={r.id} className={r.destacado ? 'tarjeta fila destacado' : 'tarjeta fila'}>
-                <div className="clicable" onClick={() => abrir(r)}>
-                  <strong>{r.destacado ? '⭐ ' : ''}{r.titulo}</strong>
-                </div>
-                {r.nombre_fichero && <button className="secundario" disabled={!!estado} onClick={() => importar(r)}>Importar</button>}
-              </div>
-            ))}
-          </div>
-        )
-      })}
     </>
   )
 }
