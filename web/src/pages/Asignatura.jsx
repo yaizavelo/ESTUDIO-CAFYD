@@ -102,15 +102,19 @@ function Materiales({ m, archivos }) {
     setError(null)
     const ids = []
     try {
-      for (const [i, tipo] of tipos.entries()) {
-        setOcupado(`Enviando ${i + 1} de ${tipos.length}: ${TIPOS[tipo].nombre}…`)
+      setOcupado('🧠 La IA está leyendo tus archivos y decidiendo cuántos materiales hacen falta…')
+      const { materiales } = await fn('generar-material', {
+        accion: 'planificar', matricula_id: m.id, tipos, nivel, archivo_ids: elegidos,
+      })
+      for (const [i, p] of materiales.entries()) {
+        setOcupado(`✨ Creando ${i + 1} de ${materiales.length}: ${TIPOS[p.tipo]?.icono ?? ''} ${p.titulo || TIPOS[p.tipo]?.nombre}`)
         const r = await fn('generar-material', {
-          matricula_id: m.id, tipo, nivel, archivo_ids: elegidos,
-          titulo: titulo ? (tipos.length > 1 ? `${titulo} · ${TIPOS[tipo].nombre}` : titulo) : '',
+          matricula_id: m.id, tipo: p.tipo, nivel, archivo_ids: elegidos, enfoque: p.enfoque || undefined,
+          titulo: [titulo, p.titulo || (materiales.length > 1 ? TIPOS[p.tipo]?.nombre : '')].filter(Boolean).join(' · '),
         })
         ids.push(r.material_id)
-        // Un pequeño respiro entre peticiones para no saturar el servidor
-        if (i < tipos.length - 1) await new Promise((res) => setTimeout(res, 2500))
+        // Un pequeño respiro entre peticiones para no saturar el servidor ni el límite de la IA
+        if (i < materiales.length - 1) await new Promise((res) => setTimeout(res, 4000))
       }
       if (ids.length === 1) return navigate(`/material/${ids[0]}`)
       setCreando(false)
@@ -134,7 +138,7 @@ function Materiales({ m, archivos }) {
       {creando && (
         <form className="tarjeta" onSubmit={generar}>
           <h3>Nuevo material</h3>
-          <label>¿Qué quieres crear? <small className="nota">Puedes elegir varios</small></label>
+          <label>¿Qué quieres crear? <small className="nota">Puedes elegir varios. La IA decide cuántos de cada uno hacen falta (por ejemplo, un podcast por tema).</small></label>
           <div className="tipos-grid">
             {Object.entries(TIPOS).map(([k, t]) => (
               <button type="button" key={k} className={`tipo-tile ${tipos.includes(k) ? 'activo' : ''}`}
@@ -162,7 +166,7 @@ function Materiales({ m, archivos }) {
           {ocupado && <Cargando texto={ocupado} />}
           <div className="dos">
             <button className="primario" disabled={!!ocupado || !elegidos.length || !tipos.length}>
-              Generar{tipos.length > 1 ? ` ${tipos.length} materiales` : ''}
+              ✨ Generar
             </button>
             <button type="button" className="secundario" onClick={() => setCreando(false)}>Cancelar</button>
           </div>

@@ -46,7 +46,8 @@ Devuelve SOLO un bloque \`\`\`json con: {"flashcards":[{"anverso":"","reverso":"
 
 Deno.serve(manejar(async (req) => {
   const { sb } = await userClient(req);
-  const { matricula_id, tipo, nivel, titulo, archivo_ids } = await req.json();
+  const body = await req.json();
+  const { matricula_id, tipo, nivel, titulo, archivo_ids, enfoque } = body;
   if (!NIVELES[nivel]) throw new HttpError(400, "Nivel no válido");
   if (!Array.isArray(archivo_ids) || archivo_ids.length === 0) throw new HttpError(400, "Elige al menos un archivo");
 
@@ -59,6 +60,32 @@ Deno.serve(manejar(async (req) => {
     .eq("matricula_id", matricula_id).in("id", archivo_ids);
   if (!archivos?.length) throw new HttpError(400, "No se encontraron los archivos");
 
+
+  if (body.accion === "planificar") {
+    const tipos: string[] = body.tipos ?? [];
+    if (!tipos.length) throw new HttpError(400, "Elige al menos un tipo de material");
+    const bloquesPlan = await leerArchivos(archivos);
+    bloquesPlan.push({
+      type: "text",
+      text: `Vas a preparar material de estudio de «${(mat as any).asignaturas.nombre}» a nivel ${nivel} con estos archivos.
+Tipos pedidos: ${tipos.join(", ")}.
+Decide CUÁNTOS materiales de cada tipo hacen falta para cubrir bien el temario y en qué se centra cada uno.
+Criterio: si el contenido es corto o de un solo tema, 1 por tipo. Si hay varios temas o mucho contenido, divídelo por temas o bloques lógicos
+(por ejemplo, un podcast por tema, un mazo de flashcards por tema, un test por bloque y otro final de repaso general).
+Máximo 5 materiales por tipo y 15 en total. Cada uno con un título corto y claro y un "enfoque" que diga exactamente qué parte cubre.
+Devuelve SOLO \`\`\`json {"materiales":[{"tipo":"podcast","titulo":"Tema 1 · ...","enfoque":"..."}]}`,
+    });
+    const resp = await claude({
+      max_tokens: 3000,
+      system: "Eres un profesor que organiza el estudio de un temario universitario. Respondes en español.",
+      messages: [{ role: "user", content: bloquesPlan }],
+    });
+    const plan = extraerJSON(textoDe(resp));
+    const materiales = (plan.materiales ?? []).filter((m: any) => tipos.includes(m.tipo)).slice(0, 15);
+    // Si la IA no devuelve nada útil, uno de cada tipo
+    return json({ materiales: materiales.length ? materiales : tipos.map((t) => ({ tipo: t, titulo: "", enfoque: "" })) });
+  }
+
   const { data: material, error } = await sb.from("materiales").insert({
     matricula_id, tipo, nivel_preparacion: nivel,
     titulo: titulo || `${tipo[0].toUpperCase() + tipo.slice(1)} · ${(mat as any).asignaturas.nombre}`,
@@ -68,37 +95,18 @@ Deno.serve(manejar(async (req) => {
 
   // La generación sigue en segundo plano; la app escucha el cambio de estado
   // @ts-ignore EdgeRuntime existe en Supabase
-  EdgeRuntime.waitUntil(generar(material.id, tipo, nivel, (mat as any).asignaturas, archivos));
+  EdgeRuntime.waitUntil(generar(material.id, tipo, nivel, (mat as any).asignaturas, archivos, enfoque));
   return json({ material_id: material.id });
 }));
 
-async function generar(materialId: string, tipo: string, nivel: string, asig: any, archivos: any[]) {
+async function generar(materialId: string, tipo: string, nivel: string, asig: any, archivos: any[], enfoque?: string) {
   const admin = adminClient();
   try {
-    const bloques: any[] = [];
-    let texto = "";
-    for (const a of archivos) {
-      if (a.texto_extraido?.trim()) {
-        texto += `\n\n=== ARCHIVO: ${a.nombre} ===\n${a.texto_extraido}`;
-      } else if (/pdf|image\/(png|jpe?g|gif|webp)|video\//.test(a.tipo_mime ?? "")) {
-        const esVideo = a.tipo_mime.startsWith("video/");
-        if (esVideo && PROVEEDOR !== "gemini") continue; // solo Gemini entiende vídeo
-        const { data } = await admin.storage.from("archivos").download(a.ruta_storage);
-        if (data && PROVEEDOR === "gemini") {
-          bloques.push(await subirAGemini(data, a.tipo_mime, a.nombre));
-        } else if (data && data.size < 25_000_000) {
-          const b64 = aBase64(await data.arrayBuffer());
-          bloques.push(a.tipo_mime.includes("pdf")
-            ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 }, title: a.nombre }
-            : { type: esVideo ? "video" : "image", source: { type: "base64", media_type: a.tipo_mime, data: b64 } });
-        }
-      }
-    }
-    if (texto) bloques.unshift({ type: "text", text: recortar(texto) });
-    if (!bloques.length) throw new Error("No se pudo leer el contenido de los archivos");
+    const bloques = await leerArchivos(archivos);
 
     const n = CANTIDAD[tipo]?.[nivel] ?? 0;
-    bloques.push({ type: "text", text: instrucciones(tipo, nivel, n) });
+    const foco = enfoque ? `\nIMPORTANTE: este material es una parte de una serie. Céntrate SOLO en: ${enfoque}. No repitas el resto del temario.\n` : "";
+    bloques.push({ type: "text", text: foco + instrucciones(tipo, nivel, n) });
 
     const resp = await claude({
       max_tokens: 16000,
@@ -169,4 +177,31 @@ async function generar(materialId: string, tipo: string, nivel: string, asig: an
     console.error(e);
     await admin.from("materiales").update({ estado: "error", error: (e as Error).message }).eq("id", materialId);
   }
+}
+
+// Prepara el contenido de los archivos para la IA (texto o archivo completo)
+async function leerArchivos(archivos: any[]) {
+  const admin = adminClient();
+  const bloques: any[] = [];
+  let texto = "";
+  for (const a of archivos) {
+    if (a.texto_extraido?.trim()) {
+      texto += `\n\n=== ARCHIVO: ${a.nombre} ===\n${a.texto_extraido}`;
+    } else if (/pdf|image\/(png|jpe?g|gif|webp)|video\//.test(a.tipo_mime ?? "")) {
+      const esVideo = a.tipo_mime.startsWith("video/");
+      if (esVideo && PROVEEDOR !== "gemini") continue; // solo Gemini entiende vídeo
+      const { data } = await admin.storage.from("archivos").download(a.ruta_storage);
+      if (data && PROVEEDOR === "gemini") {
+        bloques.push(await subirAGemini(data, a.tipo_mime, a.nombre));
+      } else if (data && data.size < 25_000_000) {
+        const b64 = aBase64(await data.arrayBuffer());
+        bloques.push(a.tipo_mime.includes("pdf")
+          ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 }, title: a.nombre }
+          : { type: esVideo ? "video" : "image", source: { type: "base64", media_type: a.tipo_mime, data: b64 } });
+      }
+    }
+  }
+  if (texto) bloques.unshift({ type: "text", text: recortar(texto) });
+  if (!bloques.length) throw new Error("No se pudo leer el contenido de los archivos");
+  return bloques;
 }
