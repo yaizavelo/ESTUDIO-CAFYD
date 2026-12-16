@@ -69,17 +69,35 @@ async function gemini(body: any) {
     role: m.role === "assistant" ? "model" : "user",
     parts: typeof m.content === "string" ? [{ text: m.content }] : m.content.map(parte).filter(Boolean),
   }));
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
-    method: "POST",
-    headers: { "x-goog-api-key": Deno.env.get("GEMINI_API_KEY")!, "content-type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: body.system ? { parts: [{ text: body.system }] } : undefined,
-      contents,
-      generationConfig: { maxOutputTokens: body.max_tokens },
-    }),
+  const peticion = JSON.stringify({
+    systemInstruction: body.system ? { parts: [{ text: body.system }] } : undefined,
+    contents,
+    generationConfig: { maxOutputTokens: body.max_tokens },
   });
-  const data = await r.json();
-  if (!r.ok) throw new Error(`Gemini: ${data?.error?.message ?? r.status}`);
+  // Si Gemini está saturado, reintenta con esperas crecientes y, al final, con un modelo de respaldo
+  const respaldo = Deno.env.get("IA_MODEL_RESPALDO") ?? "gemini-2.5-flash";
+  const intentos = [[MODELO, 0], [MODELO, 6000], [MODELO, 15000], [respaldo, 5000], [respaldo, 20000]] as const;
+  let data: any = null;
+  let ultimo = "";
+  for (const [modelo, espera] of intentos) {
+    if (espera) await new Promise((r) => setTimeout(r, espera));
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": Deno.env.get("GEMINI_API_KEY")!, "content-type": "application/json" },
+      body: peticion,
+    });
+    data = await r.json().catch(() => ({}));
+    if (r.ok) break;
+    ultimo = data?.error?.message ?? String(r.status);
+    // Solo se reintenta si el problema es temporal (saturación o límite por minuto)
+    if (![429, 500, 503, 504].includes(r.status) && !(modelo === respaldo && r.status === 404)) {
+      throw new Error(`Gemini: ${ultimo}`);
+    }
+    data = null;
+  }
+  if (!data) {
+    throw new Error("La IA de Google está saturada ahora mismo o has llegado al límite gratuito. Espera unos minutos y pulsa «Volver a generarlo».");
+  }
   const texto = (data.candidates?.[0]?.content?.parts ?? [])
     .filter((p: any) => !p.thought).map((p: any) => p.text ?? "").join("");
   if (!texto) throw new Error("La IA no devolvió respuesta (puede que se haya alcanzado el límite gratuito de hoy)");
