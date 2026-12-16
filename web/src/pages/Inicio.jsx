@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { sb } from '../lib/supabase'
+import { diasHasta } from '../lib/progreso'
 import { useSesion } from '../lib/sesion'
 import { Aviso, Cargando, Chips, Vacio } from '../components/comunes'
 import { colorAsignatura, CURSOS as CURSOS_EMOJI, emojiAsignatura, fraseDelDia, NIVELES_EMOJI } from '../lib/estilo'
@@ -61,9 +62,12 @@ export default function Inicio() {
               <small>
                 {m.asignaturas.cuatrimestre ? `${m.asignaturas.cuatrimestre}.º cuatrimestre · ` : ''}
                 {NIVELES_EMOJI[m.nivel_objetivo]}
-                {m.fecha_examen ? ` · Examen ${new Date(m.fecha_examen).toLocaleDateString('es-ES')}` : ''}
+
               </small>
             </div>
+            {m.fecha_examen && diasHasta(m.fecha_examen) >= 0 && (
+              <span className={`cuenta-chip ${diasHasta(m.fecha_examen) <= 7 ? 'urgente' : ''}`}>⏳ {diasHasta(m.fecha_examen) === 0 ? 'hoy' : `${diasHasta(m.fecha_examen)} d`}</span>
+            )}
             <span className="flecha">›</span>
           </Link>
         ))}

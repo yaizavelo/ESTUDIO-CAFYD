@@ -7,6 +7,8 @@ import { Aviso, Cargando, Chips, Vacio } from '../components/comunes'
 import ModelosER from '../components/ModelosER'
 import { colorAsignatura, emojiAsignatura, NIVELES_EMOJI } from '../lib/estilo'
 import AspectosMejorar from '../components/AspectosMejorar'
+import Preparacion from '../components/Preparacion'
+import { diasHasta } from '../lib/progreso'
 
 export default function Asignatura() {
   const { id } = useParams()
@@ -53,7 +55,9 @@ export default function Asignatura() {
       <header className="hero" style={{ '--grad': colorAsignatura(indice)['--g'] }}>
         <span className="hero-etiqueta">{a.curso}.º curso{a.cuatrimestre ? ` · ${a.cuatrimestre}.º cuatrimestre` : ''}</span>
         <h1>{emojiAsignatura(a.nombre)} {a.nombre}</h1>
-        {m.fecha_examen && <p className="hero-dato">📅 Examen en {Math.max(0, Math.ceil((new Date(m.fecha_examen) - new Date()) / 86400000))} días</p>}
+        {m.fecha_examen && diasHasta(m.fecha_examen) >= 0 && (
+          <p className="hero-dato">⏳ {diasHasta(m.fecha_examen) === 0 ? '¡El examen es hoy!' : `Faltan ${diasHasta(m.fecha_examen)} días para el examen`}</p>
+        )}
       </header>
       <div className="tarjeta">
         <label>🎯 Mi objetivo</label>
@@ -62,6 +66,8 @@ export default function Asignatura() {
           <input type="date" value={m.fecha_examen || ''} onChange={(e) => guardar({ fecha_examen: e.target.value || null })} />
         </label>
       </div>
+
+      <Preparacion key={`${m.nivel_objetivo}-${m.fecha_examen}`} m={m} onIrMejorar={() => setPestana('mejorar')} />
 
       <Chips opciones={{
         materiales: '✨ Materiales',

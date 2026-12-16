@@ -1,60 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { fn, sb } from '../lib/supabase'
+import { fn } from '../lib/supabase'
 import { Aviso, Cargando, Vacio } from './comunes'
-
-// Reúne tus resultados (test, desarrollo, flashcards y modelos E-R) por tema
-// y señala en qué temas fallas más, para que sepas qué repasar.
-async function analizar(matriculaId) {
-  const [{ data: respuestas }, { data: tarjetas }, { data: ers }] = await Promise.all([
-    sb.from('respuestas')
-      .select('es_correcta, puntuacion, preguntas!inner(tema, enunciado, tipo, material_id, materiales!inner(matricula_id, titulo))')
-      .eq('preguntas.materiales.matricula_id', matriculaId),
-    sb.from('flashcards')
-      .select('anverso, aciertos, fallos, material_id, materiales!inner(matricula_id, titulo)')
-      .eq('materiales.matricula_id', matriculaId)
-      .or('aciertos.gt.0,fallos.gt.0'),
-    sb.from('ejercicios_er').select('id, titulo, nota, correccion').eq('matricula_id', matriculaId).not('nota', 'is', null),
-  ])
-
-  const temas = {}
-  const tema = (nombre) => (temas[nombre] ??= { nombre, puntos: 0, intentos: 0, fuentes: {}, fallos: [], materialId: null })
-  const sumar = (t, puntos, fuente, fallo, materialId) => {
-    t.puntos += puntos
-    t.intentos += 1
-    t.fuentes[fuente] = (t.fuentes[fuente] || 0) + 1
-    if (fallo && t.fallos.length < 4 && !t.fallos.includes(fallo)) t.fallos.push(fallo)
-    if (materialId && !t.materialId) t.materialId = materialId
-  }
-
-  for (const r of respuestas || []) {
-    const p = r.preguntas
-    const t = tema((p.tema || p.materiales.titulo || 'General').trim())
-    const puntos = p.tipo === 'test' ? (r.es_correcta ? 1 : 0) : Math.min(1, (Number(r.puntuacion) || 0) / 10)
-    sumar(t, puntos, p.tipo === 'test' ? 'preguntas de test' : 'preguntas de desarrollo', puntos < 0.6 ? p.enunciado : null, p.material_id)
-  }
-  for (const f of tarjetas || []) {
-    const t = tema((f.materiales.titulo || 'Flashcards').trim())
-    const total = f.aciertos + f.fallos
-    t.puntos += f.aciertos
-    t.intentos += total
-    t.fuentes.flashcards = (t.fuentes.flashcards || 0) + 1
-    if (f.fallos > f.aciertos && t.fallos.length < 4) t.fallos.push(f.anverso)
-    if (!t.materialId) t.materialId = f.material_id
-  }
-  for (const e of ers || []) {
-    const errores = (e.correccion?.errores || []).map((x) => `${x.elemento}: ${x.problema}`)
-    sumar(tema('Modelos entidad-relación'), Number(e.nota) / 10, 'modelos E-R', errores[0] || null, null)
-  }
-
-  return Object.values(temas)
-    .filter((t) => t.intentos >= 2 || t.fuentes['modelos E-R'])
-    .map((t) => {
-      const pct = t.puntos / t.intentos
-      return { ...t, pct, nivel: pct < 0.5 ? 'flojo' : pct < 0.75 ? 'mejorable' : 'bien' }
-    })
-    .sort((a, b) => a.pct - b.pct)
-}
+import { analizar } from '../lib/progreso'
 
 export default function AspectosMejorar({ m, archivos }) {
   const navigate = useNavigate()
@@ -62,7 +10,7 @@ export default function AspectosMejorar({ m, archivos }) {
   const [creando, setCreando] = useState('')
   const [error, setError] = useState(null)
 
-  useEffect(() => { analizar(m.id).then(setTemas) }, [m.id])
+  useEffect(() => { analizar(m.id).then((r) => setTemas(r.temas)) }, [m.id])
 
   async function reforzar(t) {
     if (!archivos.length) return setError('Sube primero tus apuntes en «Archivos».')
