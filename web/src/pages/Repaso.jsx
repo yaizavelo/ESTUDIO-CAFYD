@@ -25,7 +25,7 @@ export default function Repaso() {
 
   return (
     <div className="pagina">
-      <header><h1>🔁 Repaso de hoy</h1></header>
+      <header className="hero curso-3"><span className="hero-etiqueta">Repetición espaciada</span><h1>🔁 Repaso de hoy</h1><p className="hero-dato">Pocas tarjetas cada día = memoria a largo plazo 🧠</p></header>
       {examenes.length > 0 && (
         <div className="tarjeta">
           <h3>Próximos exámenes</h3>

@@ -27,11 +27,11 @@ export const NIVELES = {
 }
 
 export const TIPOS = {
-  apuntes: { nombre: 'Apuntes', icono: '📝' },
-  test: { nombre: 'Test', icono: '✅' },
-  desarrollo: { nombre: 'Desarrollo', icono: '✍️' },
-  podcast: { nombre: 'Podcast', icono: '🎧' },
-  flashcards: { nombre: 'Flashcards', icono: '🃏' },
+  apuntes: { nombre: 'Apuntes', icono: '📝', color: '#3b6cf6' },
+  test: { nombre: 'Test', icono: '✅', color: '#12a26b' },
+  desarrollo: { nombre: 'Desarrollo', icono: '✍️', color: '#8b5cf6' },
+  podcast: { nombre: 'Podcast', icono: '🎧', color: '#f2613f' },
+  flashcards: { nombre: 'Flashcards', icono: '🃏', color: '#e8a400' },
 }
 
 export const nombreSeguro = (n) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]/g, '_')

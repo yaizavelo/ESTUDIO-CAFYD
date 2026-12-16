@@ -5,6 +5,7 @@ import { useSesion } from '../lib/sesion'
 import { ACEPTADOS, extraerTexto } from '../lib/extraer'
 import { Aviso, Cargando, Chips, Vacio } from '../components/comunes'
 import ModelosER from '../components/ModelosER'
+import { emojiAsignatura, NIVELES_EMOJI } from '../lib/estilo'
 
 export default function Asignatura() {
   const { id } = useParams()
@@ -42,22 +43,23 @@ export default function Asignatura() {
   return (
     <div className="pagina">
       <Link to="/" className="volver">‹ Asignaturas</Link>
-      <header>
-        <h1>{a.nombre}</h1>
-        <p className="sub">{a.curso}.º curso{a.cuatrimestre ? ` · ${a.cuatrimestre}.º cuatrimestre` : ''}{a.codigo_udc ? ` · ${a.codigo_udc}` : ''}</p>
+      <header className={`hero curso-${a.curso}`}>
+        <span className="hero-etiqueta">{a.curso}.º curso{a.cuatrimestre ? ` · ${a.cuatrimestre}.º cuatrimestre` : ''}</span>
+        <h1>{emojiAsignatura(a.nombre)} {a.nombre}</h1>
+        {m.fecha_examen && <p className="hero-dato">📅 Examen en {Math.max(0, Math.ceil((new Date(m.fecha_examen) - new Date()) / 86400000))} días</p>}
       </header>
       <div className="tarjeta">
-        <label>Mi objetivo</label>
-        <Chips opciones={NIVELES} valor={m.nivel_objetivo} onChange={(v) => guardar({ nivel_objetivo: v })} />
-        <label>Fecha del examen
+        <label>🎯 Mi objetivo</label>
+        <Chips opciones={NIVELES_EMOJI} valor={m.nivel_objetivo} onChange={(v) => guardar({ nivel_objetivo: v })} />
+        <label>📅 Fecha del examen
           <input type="date" value={m.fecha_examen || ''} onChange={(e) => guardar({ fecha_examen: e.target.value || null })} />
         </label>
       </div>
 
       <Chips opciones={{
-        materiales: 'Materiales',
+        materiales: '✨ Materiales',
         ...(esTecnologia ? { er: '🧩 Modelos E-R' } : {}),
-        archivos: `Archivos (${archivos.length})`,
+        archivos: `📂 Archivos (${archivos.length})`,
       }} valor={pestana} onChange={setPestana} />
       {pestana === 'materiales' && <Materiales m={m} archivos={archivos} />}
       {pestana === 'archivos' && <Archivos m={m} archivos={archivos} recargar={cargar} />}
@@ -72,37 +74,57 @@ function Materiales({ m, archivos }) {
   const navigate = useNavigate()
   const [lista, setLista] = useState(null)
   const [creando, setCreando] = useState(false)
-  const [tipo, setTipo] = useState('apuntes')
+  const [tipos, setTipos] = useState(['apuntes'])
   const [nivel, setNivel] = useState(m.nivel_objetivo)
   const [titulo, setTitulo] = useState('')
   const [elegidos, setElegidos] = useState([])
   const [error, setError] = useState(null)
-  const [ocupado, setOcupado] = useState(false)
+  const [ocupado, setOcupado] = useState('')
 
-  useEffect(() => {
-    sb.from('materiales').select('id, tipo, titulo, nivel_preparacion, estado, fecha_creacion')
+  async function cargarLista() {
+    const { data } = await sb.from('materiales').select('id, tipo, titulo, nivel_preparacion, estado, fecha_creacion')
       .eq('matricula_id', m.id).order('fecha_creacion', { ascending: false })
-      .then(({ data }) => setLista(data || []))
-  }, [m.id])
+    setLista(data || [])
+  }
+  useEffect(() => { cargarLista() }, [m.id])
   useEffect(() => { setElegidos(archivos.map((a) => a.id)) }, [archivos])
+  // Mientras haya materiales generándose, refrescar la lista
+  useEffect(() => {
+    if (!lista?.some((x) => x.estado === 'generando')) return
+    const t = setInterval(cargarLista, 8000)
+    return () => clearInterval(t)
+  }, [lista])
+
+  const alternar = (t) => setTipos(tipos.includes(t) ? tipos.filter((x) => x !== t) : [...tipos, t])
 
   async function generar(e) {
     e.preventDefault()
     setError(null)
-    setOcupado(true)
+    const ids = []
     try {
-      const r = await fn('generar-material', { matricula_id: m.id, tipo, nivel, titulo, archivo_ids: elegidos })
-      navigate(`/material/${r.material_id}`)
+      for (const [i, tipo] of tipos.entries()) {
+        setOcupado(`Enviando ${i + 1} de ${tipos.length}: ${TIPOS[tipo].nombre}…`)
+        const r = await fn('generar-material', {
+          matricula_id: m.id, tipo, nivel, archivo_ids: elegidos,
+          titulo: titulo ? (tipos.length > 1 ? `${titulo} · ${TIPOS[tipo].nombre}` : titulo) : '',
+        })
+        ids.push(r.material_id)
+      }
+      if (ids.length === 1) return navigate(`/material/${ids[0]}`)
+      setCreando(false)
+      setTitulo('')
+      cargarLista()
     } catch (err) {
       setError(err)
-      setOcupado(false)
+      cargarLista()
     }
+    setOcupado('')
   }
 
   return (
     <>
       {!creando && (
-        <button className="primario" disabled={!archivos.length} onClick={() => setCreando(true)}>
+        <button className="primario grande" disabled={!archivos.length} onClick={() => setCreando(true)}>
           ✨ Crear material de estudio
         </button>
       )}
@@ -110,10 +132,19 @@ function Materiales({ m, archivos }) {
       {creando && (
         <form className="tarjeta" onSubmit={generar}>
           <h3>Nuevo material</h3>
-          <label>Tipo</label>
-          <Chips opciones={TIPOS} valor={tipo} onChange={setTipo} />
+          <label>¿Qué quieres crear? <small className="nota">Puedes elegir varios</small></label>
+          <div className="tipos-grid">
+            {Object.entries(TIPOS).map(([k, t]) => (
+              <button type="button" key={k} className={`tipo-tile ${tipos.includes(k) ? 'activo' : ''}`}
+                style={{ '--c': t.color }} onClick={() => alternar(k)} aria-pressed={tipos.includes(k)}>
+                <span className="tipo-icono">{t.icono}</span>
+                <span>{t.nombre}</span>
+                {tipos.includes(k) && <span className="tipo-check">✓</span>}
+              </button>
+            ))}
+          </div>
           <label>Nivel de preparación</label>
-          <Chips opciones={NIVELES} valor={nivel} onChange={setNivel} />
+          <Chips opciones={NIVELES_EMOJI} valor={nivel} onChange={setNivel} />
           <label>Título (opcional)<input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Tema 3 · Sistema cardiovascular" /></label>
           <label>Archivos que se usan</label>
           <div className="checks">
@@ -126,20 +157,28 @@ function Materiales({ m, archivos }) {
             ))}
           </div>
           <Aviso error={error} />
+          {ocupado && <Cargando texto={ocupado} />}
           <div className="dos">
-            <button className="primario" disabled={ocupado || !elegidos.length}>{ocupado ? 'Enviando…' : 'Generar'}</button>
+            <button className="primario" disabled={!!ocupado || !elegidos.length || !tipos.length}>
+              Generar{tipos.length > 1 ? ` ${tipos.length} materiales` : ''}
+            </button>
             <button type="button" className="secundario" onClick={() => setCreando(false)}>Cancelar</button>
           </div>
         </form>
       )}
       <div className="lista">
         {lista === null ? <Cargando /> : lista.map((x) => (
-          <Link key={x.id} to={`/material/${x.id}`} className="tarjeta fila">
+          <Link key={x.id} to={`/material/${x.id}`} className="tarjeta fila material" style={{ '--c': TIPOS[x.tipo].color }}>
+            <span className="tile-icono">{TIPOS[x.tipo].icono}</span>
             <div>
-              <strong>{TIPOS[x.tipo].icono} {x.titulo}</strong>
-              <small>{TIPOS[x.tipo].nombre} · {NIVELES[x.nivel_preparacion]}{x.estado === 'generando' ? ' · generando…' : x.estado === 'error' ? ' · error' : ''}</small>
+              <strong>{x.titulo}</strong>
+              <small>
+                {TIPOS[x.tipo].nombre} · {NIVELES[x.nivel_preparacion]}
+                {x.estado === 'generando' && <span className="insignia generando">generando…</span>}
+                {x.estado === 'error' && <span className="insignia error">error</span>}
+              </small>
             </div>
-            <span>›</span>
+            <span className="flecha">›</span>
           </Link>
         ))}
       </div>

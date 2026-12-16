@@ -38,7 +38,7 @@ export default function Login() {
 
   return (
     <div className="login">
-      <div className="logo">🏃‍♀️📚</div>
+      <div className="logo">🏃‍♀️</div>
       <h1>Estudio CAFD</h1>
       <p className="sub">Apuntes, test y profesor virtual para el Grado en Ciencias de la Actividad Física y del Deporte · UDC</p>
       <form onSubmit={enviar} className="tarjeta">

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { fn, NIVELES, sb } from '../lib/supabase'
 import { Aviso, Cargando, Chips, Vacio } from './comunes'
+import { NIVELES_EMOJI } from '../lib/estilo'
 
 const ORIGENES = {
   texto: '✍️ Mi enunciado',
@@ -80,7 +81,7 @@ export default function ModelosER({ m, archivos }) {
               placeholder="https://www.youtube.com/watch?v=…" /></label>
           )}
           <label>Dificultad</label>
-          <Chips opciones={NIVELES} valor={nivel} onChange={setNivel} />
+          <Chips opciones={NIVELES_EMOJI} valor={nivel} onChange={setNivel} />
           <Aviso error={error} />
           {ocupado && <Cargando texto="Preparando el ejercicio y su solución… (puede tardar hasta un minuto)" />}
           <div className="dos">

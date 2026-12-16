@@ -42,9 +42,10 @@ export default function Material() {
   return (
     <div className="pagina">
       <Link to={`/asignatura/${mat.matriculas.id}`} className="volver">‹ {mat.matriculas.asignaturas.nombre}</Link>
-      <header>
-        <h1>{TIPOS[mat.tipo].icono} {mat.titulo}</h1>
-        <p className="sub">{TIPOS[mat.tipo].nombre} · Nivel {NIVELES[mat.nivel_preparacion]}{mat.version > 1 ? ` · versión ${mat.version}` : ''}</p>
+      <header className="hero" style={{ '--grad': `linear-gradient(135deg, ${TIPOS[mat.tipo].color}, color-mix(in srgb, ${TIPOS[mat.tipo].color} 55%, #ff4fa3))` }}>
+        <span className="hero-etiqueta">{TIPOS[mat.tipo].icono} {TIPOS[mat.tipo].nombre}</span>
+        <h1>{mat.titulo}</h1>
+        <p className="hero-dato">Nivel {NIVELES[mat.nivel_preparacion]}{mat.version > 1 ? ` · versión ${mat.version}` : ''}</p>
       </header>
 
       {mat.estado === 'generando' && (

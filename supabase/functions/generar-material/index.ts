@@ -80,13 +80,15 @@ async function generar(materialId: string, tipo: string, nivel: string, asig: an
     for (const a of archivos) {
       if (a.texto_extraido?.trim()) {
         texto += `\n\n=== ARCHIVO: ${a.nombre} ===\n${a.texto_extraido}`;
-      } else if (/pdf|image\/(png|jpe?g|gif|webp)/.test(a.tipo_mime ?? "")) {
+      } else if (/pdf|image\/(png|jpe?g|gif|webp)|video\//.test(a.tipo_mime ?? "")) {
+        const esVideo = a.tipo_mime.startsWith("video/");
+        if (esVideo && PROVEEDOR !== "gemini") continue; // solo Gemini entiende vídeo
         const { data } = await admin.storage.from("archivos").download(a.ruta_storage);
-        if (data && data.size < 25_000_000) {
+        if (data && data.size < (esVideo ? 19_000_000 : 25_000_000)) {
           const b64 = aBase64(await data.arrayBuffer());
           bloques.push(a.tipo_mime.includes("pdf")
             ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 }, title: a.nombre }
-            : { type: "image", source: { type: "base64", media_type: a.tipo_mime, data: b64 } });
+            : { type: esVideo ? "video" : "image", source: { type: "base64", media_type: a.tipo_mime, data: b64 } });
         }
       }
     }

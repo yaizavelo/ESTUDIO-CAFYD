@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { sb, NIVELES } from '../lib/supabase'
+import { sb } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { Aviso, Cargando, Chips, Vacio } from '../components/comunes'
+import { CURSOS as CURSOS_EMOJI, emojiAsignatura, fraseDelDia, NIVELES_EMOJI } from '../lib/estilo'
 
 const CURSOS = { 1: '1.º', 2: '2.º', 3: '3.º', 4: '4.º' }
 
@@ -16,45 +17,61 @@ export default function Inicio() {
     if (perfil && curso === null) setCurso(String(perfil.curso_actual || 1))
   }, [perfil, curso])
 
+  const [pendientes, setPendientes] = useState(0)
+
   async function cargar() {
     const { data } = await sb.from('matriculas')
       .select('id, nivel_objetivo, fecha_examen, asignaturas(id, nombre, curso, cuatrimestre)')
       .order('creada_en')
     setMatriculas(data || [])
+    const { count } = await sb.from('flashcards').select('id', { count: 'exact', head: true })
+      .lte('proximo_repaso', new Date().toISOString().slice(0, 10))
+    setPendientes(count || 0)
   }
   useEffect(() => { cargar() }, [])
 
   if (!matriculas || !curso) return <Cargando />
   const delCurso = matriculas.filter((m) => String(m.asignaturas.curso) === curso)
+  const proximo = matriculas
+    .filter((m) => m.fecha_examen && new Date(m.fecha_examen) >= new Date(new Date().toDateString()))
+    .map((m) => ({ nombre: m.asignaturas.nombre.split(' ')[0], dias: Math.ceil((new Date(m.fecha_examen) - new Date()) / 86400000) }))
+    .sort((a, b) => a.dias - b.dias)[0]
 
   return (
     <div className="pagina">
-      <header>
+      <header className="hero portada">
+        <span className="hero-etiqueta">Grado en CAFD · UDC</span>
         <h1>Hola{perfil?.nombre ? `, ${perfil.nombre}` : ''} 👋</h1>
-        <p className="sub">Grado en CAFD · UDC</p>
+        <p className="hero-dato">{fraseDelDia()}</p>
+        <div className="stats">
+          <div><strong>{matriculas.length}</strong><span>asignaturas</span></div>
+          <Link to="/repaso"><strong>{pendientes}</strong><span>tarjetas hoy</span></Link>
+          <div><strong>{proximo ? `${proximo.dias}d` : '—'}</strong><span>{proximo ? `para ${proximo.nombre}` : 'sin exámenes'}</span></div>
+        </div>
       </header>
-      <Chips opciones={Object.fromEntries(Object.entries(CURSOS).map(([k, v]) => [k, `${v} curso`]))} valor={curso} onChange={setCurso} />
+      <Chips opciones={CURSOS_EMOJI} valor={curso} onChange={setCurso} />
 
       <div className="lista">
         {delCurso.length === 0 && <Vacio>Aún no tienes asignaturas de {CURSOS[curso]} curso.</Vacio>}
         {delCurso.map((m) => (
-          <Link key={m.id} to={`/asignatura/${m.id}`} className="tarjeta fila">
+          <Link key={m.id} to={`/asignatura/${m.id}`} className={`tarjeta fila asignatura curso-${m.asignaturas.curso}`}>
+            <span className="tile-iniciales">{emojiAsignatura(m.asignaturas.nombre)}</span>
             <div>
               <strong>{m.asignaturas.nombre}</strong>
               <small>
                 {m.asignaturas.cuatrimestre ? `${m.asignaturas.cuatrimestre}.º cuatrimestre · ` : ''}
-                Objetivo: {NIVELES[m.nivel_objetivo]}
+                {NIVELES_EMOJI[m.nivel_objetivo]}
                 {m.fecha_examen ? ` · Examen ${new Date(m.fecha_examen).toLocaleDateString('es-ES')}` : ''}
               </small>
             </div>
-            <span>›</span>
+            <span className="flecha">›</span>
           </Link>
         ))}
       </div>
 
       {anadiendo
         ? <AnadirAsignatura curso={curso} yaTengo={matriculas.map((m) => m.asignaturas.id)} onFin={() => { setAnadiendo(false); cargar() }} />
-        : <button className="primario" onClick={() => setAnadiendo(true)}>+ Añadir asignatura de {CURSOS[curso]}</button>}
+        : <button className="primario grande" onClick={() => setAnadiendo(true)}>+ Añadir asignatura de {CURSOS[curso]}</button>}
     </div>
   )
 }
@@ -91,7 +108,7 @@ function AnadirAsignatura({ curso, yaTengo, onFin }) {
     <div className="tarjeta">
       <h3>Añadir asignatura</h3>
       <label>Nivel al que quieres prepararla</label>
-      <Chips opciones={NIVELES} valor={nivel} onChange={setNivel} />
+      <Chips opciones={NIVELES_EMOJI} valor={nivel} onChange={setNivel} />
       <Aviso error={error} />
       {catalogo === null ? <Cargando /> : catalogo.length > 0 && (
         <>

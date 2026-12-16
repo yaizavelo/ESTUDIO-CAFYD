@@ -21,7 +21,7 @@ export default function Perfil() {
 
   return (
     <div className="pagina">
-      <header><h1>👤 Perfil</h1><p className="sub">{datos.email_udc}</p></header>
+      <header className="hero curso-2"><span className="hero-etiqueta">Tu cuenta</span><h1>👤 {datos.nombre || 'Perfil'}</h1><p className="hero-dato">{datos.email_udc}</p></header>
       <form className="tarjeta" onSubmit={guardar}>
         <label>Nombre<input value={datos.nombre || ''} onChange={(e) => setDatos({ ...datos, nombre: e.target.value })} /></label>
         <label>Apellidos<input value={datos.apellidos || ''} onChange={(e) => setDatos({ ...datos, apellidos: e.target.value })} /></label>
