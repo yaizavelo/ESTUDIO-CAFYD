@@ -1,6 +1,6 @@
 // Ejercicios de modelos entidad-relación: crear (desde enunciado, archivo, vídeo o tema) y corregir
 import {
-  aBase64, adminClient, claude, extraerJSON, HttpError, json, manejar, NIVELES, recortar, textoDe, userClient,
+  aBase64, adminClient, claude, extraerJSON, HttpError, json, manejar, NIVELES, PROVEEDOR, recortar, subirAGemini, textoDe, userClient,
 } from "../_shared/comun.ts";
 
 const FORMATO = `Formato del modelo (JSON):
@@ -51,11 +51,11 @@ Deno.serve(manejar(async (req) => {
       } else {
         const { data } = await adminClient().storage.from("archivos").download(a.ruta_storage);
         if (!data) throw new HttpError(400, "No se pudo leer el archivo");
-        if (data.size > 19_000_000) throw new HttpError(400, "El archivo es demasiado grande (máx. 19 MB). Para vídeos largos usa YouTube.");
         const tipo = a.tipo_mime || data.type;
         const clase = tipo.includes("pdf") ? "document" : tipo.startsWith("video/") ? "video" : tipo.startsWith("image/") ? "image" : null;
         if (!clase) throw new HttpError(400, "Este tipo de archivo no se puede leer");
-        bloques.push({ type: clase, source: { type: "base64", media_type: tipo, data: aBase64(await data.arrayBuffer()) } });
+        if (PROVEEDOR === "gemini") bloques.push(await subirAGemini(data, tipo, a.nombre));
+        else bloques.push({ type: clase, source: { type: "base64", media_type: tipo, data: aBase64(await data.arrayBuffer()) } });
       }
       tarea = "Si el archivo contiene un enunciado de modelo E-R, úsalo tal cual; si es teoría, apuntes o un caso, crea un enunciado de examen nuevo basado en él. Después resuélvelo.";
     } else throw new HttpError(400, "Origen no válido");

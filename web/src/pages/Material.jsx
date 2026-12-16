@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { fn, NIVELES, sb, TIPOS } from '../lib/supabase'
 import { Aviso, Cargando, Markdown, Vacio } from '../components/comunes'
 import RepasoTarjetas from '../components/RepasoTarjetas'
+import { atascado } from './Asignatura'
 
 export default function Material() {
   const { id } = useParams()
@@ -14,7 +15,7 @@ export default function Material() {
 
   async function cargar() {
     const { data } = await sb.from('materiales')
-      .select('*, matriculas(id, fecha_examen, asignaturas(nombre)), material_archivo(archivos(nombre))')
+      .select('*, matriculas(id, fecha_examen, asignaturas(nombre)), material_archivo(archivo_id, archivos(nombre))')
       .eq('id', id).single()
     setMat(data)
     const { data: f } = await sb.from('material_fuente').select('fragmento_usado, fuentes_externas(titulo, doi_o_url, tipo)').eq('material_id', id)
@@ -30,6 +31,22 @@ export default function Material() {
     const intervalo = setInterval(() => { if (estadoRef.current === 'generando') cargar() }, 8000)
     return () => { sb.removeChannel(canal); clearInterval(intervalo) }
   }, [id])
+
+  const [regenerando, setRegenerando] = useState(false)
+  async function regenerar() {
+    setRegenerando(true)
+    try {
+      const r = await fn('generar-material', {
+        matricula_id: mat.matriculas.id, tipo: mat.tipo, nivel: mat.nivel_preparacion, titulo: mat.titulo,
+        archivo_ids: mat.material_archivo.map((x) => x.archivo_id),
+      })
+      await sb.from('materiales').delete().eq('id', mat.id)
+      navigate(`/material/${r.material_id}`, { replace: true })
+    } catch (err) {
+      alert(err.message)
+    }
+    setRegenerando(false)
+  }
 
   async function borrar() {
     if (!confirm('¿Borrar este material?')) return
@@ -48,10 +65,15 @@ export default function Material() {
         <p className="hero-dato">Nivel {NIVELES[mat.nivel_preparacion]}{mat.version > 1 ? ` · versión ${mat.version}` : ''}</p>
       </header>
 
-      {mat.estado === 'generando' && (
+      {mat.estado === 'generando' && !atascado(mat) && (
         <div className="tarjeta"><Cargando texto="Preparando tu material con tus archivos y buscando pinceladas en fuentes fiables. Suele tardar 1–3 minutos; puedes salir y volver." /></div>
       )}
-      {mat.estado === 'error' && <Aviso error={`No se pudo generar: ${mat.error || 'error desconocido'}. Bórralo y vuelve a intentarlo.`} />}
+      {(mat.estado === 'error' || atascado(mat)) && (
+        <>
+          <Aviso error={`No se pudo generar: ${mat.error || 'se quedó a medias'}`} />
+          <button className="primario" onClick={regenerar} disabled={regenerando}>{regenerando ? 'Enviando…' : '🔄 Volver a generarlo'}</button>
+        </>
+      )}
 
       {mat.estado === 'listo' && (
         <>

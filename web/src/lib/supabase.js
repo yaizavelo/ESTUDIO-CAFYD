@@ -11,10 +11,15 @@ export async function fn(nombre, body) {
   const { data, error } = await sb.functions.invoke(nombre, { body })
   if (error) {
     let msg = error.message
+    const estado = error.context?.status
     try {
       const j = await error.context.json()
       msg = j.error || msg
-    } catch { /* sin cuerpo */ }
+    } catch {
+      if (estado === 546 || estado === 504) msg = 'El servidor se quedó sin tiempo o recursos. Prueba con menos archivos a la vez o inténtalo de nuevo en un momento.'
+      else if (estado === 429) msg = 'Has llegado al límite de uso de la IA por ahora. Espera un minuto y vuelve a intentarlo.'
+      else msg = 'No se pudo completar la acción. Inténtalo de nuevo en un momento.'
+    }
     throw new Error(msg)
   }
   return data

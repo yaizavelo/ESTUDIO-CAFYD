@@ -1,7 +1,7 @@
 // Genera apuntes, test, preguntas de desarrollo, flashcards o guion de podcast
 // a partir de los archivos del alumno, al nivel elegido, con "pinceladas" citadas.
 import {
-  adminClient, aBase64, claude, extraerJSON, HttpError, json, manejar, NIVELES, PROVEEDOR, recortar, textoDe, userClient,
+  adminClient, aBase64, claude, extraerJSON, HttpError, json, manejar, NIVELES, PROVEEDOR, recortar, subirAGemini, textoDe, userClient,
 } from "../_shared/comun.ts";
 
 const CANTIDAD: Record<string, Record<string, number>> = {
@@ -84,7 +84,9 @@ async function generar(materialId: string, tipo: string, nivel: string, asig: an
         const esVideo = a.tipo_mime.startsWith("video/");
         if (esVideo && PROVEEDOR !== "gemini") continue; // solo Gemini entiende vídeo
         const { data } = await admin.storage.from("archivos").download(a.ruta_storage);
-        if (data && data.size < (esVideo ? 19_000_000 : 25_000_000)) {
+        if (data && PROVEEDOR === "gemini") {
+          bloques.push(await subirAGemini(data, a.tipo_mime, a.nombre));
+        } else if (data && data.size < 25_000_000) {
           const b64 = aBase64(await data.arrayBuffer());
           bloques.push(a.tipo_mime.includes("pdf")
             ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 }, title: a.nombre }

@@ -90,7 +90,7 @@ function Materiales({ m, archivos }) {
   useEffect(() => { setElegidos(archivos.map((a) => a.id)) }, [archivos])
   // Mientras haya materiales generándose, refrescar la lista
   useEffect(() => {
-    if (!lista?.some((x) => x.estado === 'generando')) return
+    if (!lista?.some((x) => x.estado === 'generando' && !atascado(x))) return
     const t = setInterval(cargarLista, 8000)
     return () => clearInterval(t)
   }, [lista])
@@ -109,6 +109,8 @@ function Materiales({ m, archivos }) {
           titulo: titulo ? (tipos.length > 1 ? `${titulo} · ${TIPOS[tipo].nombre}` : titulo) : '',
         })
         ids.push(r.material_id)
+        // Un pequeño respiro entre peticiones para no saturar el servidor
+        if (i < tipos.length - 1) await new Promise((res) => setTimeout(res, 2500))
       }
       if (ids.length === 1) return navigate(`/material/${ids[0]}`)
       setCreando(false)
@@ -174,8 +176,8 @@ function Materiales({ m, archivos }) {
               <strong>{x.titulo}</strong>
               <small>
                 {TIPOS[x.tipo].nombre} · {NIVELES[x.nivel_preparacion]}
-                {x.estado === 'generando' && <span className="insignia generando">generando…</span>}
-                {x.estado === 'error' && <span className="insignia error">error</span>}
+                {x.estado === 'generando' && !atascado(x) && <span className="insignia generando">generando…</span>}
+                {(x.estado === 'error' || atascado(x)) && <span className="insignia error">error</span>}
               </small>
             </div>
             <span className="flecha">›</span>
@@ -249,3 +251,6 @@ function Archivos({ m, archivos, recargar }) {
     </>
   )
 }
+
+// Una generación que lleva más de 15 minutos se ha quedado colgada
+export const atascado = (x) => x.estado === 'generando' && Date.now() - new Date(x.fecha_creacion) > 15 * 60 * 1000

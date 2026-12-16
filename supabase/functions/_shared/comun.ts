@@ -63,6 +63,7 @@ async function gemini(body: any) {
     : b.type === "document" || b.type === "image" || b.type === "video"
       ? { inlineData: { mimeType: b.source.media_type, data: b.source.data } }
     : b.type === "youtube" ? { fileData: { fileUri: b.url } }
+    : b.type === "remoto" ? { fileData: { fileUri: b.uri, mimeType: b.mime } }
     : null;
   const contents = (body.messages ?? []).map((m: any) => ({
     role: m.role === "assistant" ? "model" : "user",
@@ -159,4 +160,36 @@ export function aBase64(buf: ArrayBuffer) {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
+}
+
+// Sube un archivo (PDF, imagen o vídeo) a Gemini sin convertirlo a base64: gasta muy poca CPU
+export async function subirAGemini(blob: Blob, mime: string, nombre: string) {
+  const key = Deno.env.get("GEMINI_API_KEY")!;
+  const inicio = await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files", {
+    method: "POST",
+    headers: {
+      "x-goog-api-key": key,
+      "X-Goog-Upload-Protocol": "resumable",
+      "X-Goog-Upload-Command": "start",
+      "X-Goog-Upload-Header-Content-Length": String(blob.size),
+      "X-Goog-Upload-Header-Content-Type": mime,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ file: { display_name: nombre.slice(0, 100) } }),
+  });
+  const url = inicio.headers.get("x-goog-upload-url");
+  if (!url) throw new Error(`Gemini no aceptó el archivo «${nombre}»`);
+  const subida = await fetch(url, {
+    method: "POST",
+    headers: { "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize" },
+    body: blob,
+  });
+  let { file } = await subida.json();
+  // Los vídeos tardan unos segundos en procesarse
+  for (let i = 0; i < 40 && file?.state === "PROCESSING"; i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    file = await (await fetch(`https://generativelanguage.googleapis.com/v1beta/${file.name}`, { headers: { "x-goog-api-key": key } })).json();
+  }
+  if (!file?.uri || file.state === "FAILED") throw new Error(`Gemini no pudo procesar «${nombre}»`);
+  return { type: "remoto", uri: file.uri, mime: file.mimeType || mime };
 }
