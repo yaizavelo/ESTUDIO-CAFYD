@@ -5,7 +5,8 @@ import { useSesion } from '../lib/sesion'
 import { ACEPTADOS, extraerTexto } from '../lib/extraer'
 import { Aviso, Cargando, Chips, Vacio } from '../components/comunes'
 import ModelosER from '../components/ModelosER'
-import { emojiAsignatura, NIVELES_EMOJI } from '../lib/estilo'
+import { colorAsignatura, emojiAsignatura, NIVELES_EMOJI } from '../lib/estilo'
+import AspectosMejorar from '../components/AspectosMejorar'
 
 export default function Asignatura() {
   const { id } = useParams()
@@ -13,6 +14,12 @@ export default function Asignatura() {
   const [m, setM] = useState(null)
   const [pestana, setPestana] = useState('materiales')
   const [archivos, setArchivos] = useState([])
+
+  const [indice, setIndice] = useState(0)
+  useEffect(() => {
+    // Mismo orden que en la portada, para que el color coincida
+    sb.from('matriculas').select('id').order('creada_en').then(({ data }) => setIndice(Math.max(0, (data || []).findIndex((x) => x.id === id))))
+  }, [id])
 
   async function cargar() {
     const { data } = await sb.from('matriculas')
@@ -43,7 +50,7 @@ export default function Asignatura() {
   return (
     <div className="pagina">
       <Link to="/" className="volver">‹ Asignaturas</Link>
-      <header className={`hero curso-${a.curso}`}>
+      <header className="hero" style={{ '--grad': colorAsignatura(indice)['--g'] }}>
         <span className="hero-etiqueta">{a.curso}.º curso{a.cuatrimestre ? ` · ${a.cuatrimestre}.º cuatrimestre` : ''}</span>
         <h1>{emojiAsignatura(a.nombre)} {a.nombre}</h1>
         {m.fecha_examen && <p className="hero-dato">📅 Examen en {Math.max(0, Math.ceil((new Date(m.fecha_examen) - new Date()) / 86400000))} días</p>}
@@ -58,12 +65,14 @@ export default function Asignatura() {
 
       <Chips opciones={{
         materiales: '✨ Materiales',
+        mejorar: '🎯 A mejorar',
         ...(esTecnologia ? { er: '🧩 Modelos E-R' } : {}),
         archivos: `📂 Archivos (${archivos.length})`,
       }} valor={pestana} onChange={setPestana} />
       {pestana === 'materiales' && <Materiales m={m} archivos={archivos} />}
       {pestana === 'archivos' && <Archivos m={m} archivos={archivos} recargar={cargar} />}
       {pestana === 'er' && esTecnologia && <ModelosER m={m} archivos={archivos} />}
+      {pestana === 'mejorar' && <AspectosMejorar m={m} archivos={archivos} />}
 
       <button className="peligro" onClick={quitar}>Quitar asignatura</button>
     </div>

@@ -79,12 +79,10 @@ a.tarjeta:active { transform: scale(.98); }
 
 /* Tarjetas de asignatura y material */
 .tile-iniciales, .tile-icono { flex-shrink: 0; width: 54px; height: 54px; border-radius: 18px; display: grid; place-items: center; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.7rem; color: #fff; background: var(--grad); box-shadow: 0 8px 16px -10px rgba(0,0,0,.45); }
-.asignatura.curso-1 .tile-iniciales { background: linear-gradient(135deg, #059669, #34d399); }
 .asignatura { border-left: 6px solid transparent; border-image: none; }
-.asignatura.curso-1 { border-left-color: #10b981; } .asignatura.curso-2 { border-left-color: #4f7cff; } .asignatura.curso-3 { border-left-color: #a855f7; } .asignatura.curso-4 { border-left-color: #f97316; }
-.asignatura.curso-2 .tile-iniciales { background: linear-gradient(135deg, #2741c9, #4f7cff); }
-.asignatura.curso-3 .tile-iniciales { background: linear-gradient(135deg, #7a2fd1, #b067ff); }
-.asignatura.curso-4 .tile-iniciales { background: linear-gradient(135deg, #d9452b, #ff8a3d); }
+.asignatura { border-left-color: var(--c); }
+.asignatura .tile-iniciales { background: var(--g); }
+.asignatura strong { color: color-mix(in srgb, var(--c) 70%, var(--texto)); }
 .material { border-left: 5px solid var(--c); }
 .tile-icono { background: color-mix(in srgb, var(--c) 16%, transparent); font-size: 1.5rem; }
 .insignia { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
@@ -211,3 +209,13 @@ details summary { cursor: pointer; }
 .pagina > *:nth-child(2) { animation-delay: .04s; } .pagina > *:nth-child(3) { animation-delay: .08s; } .pagina > *:nth-child(4) { animation-delay: .12s; }
 @keyframes entrar { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .pagina > *, .logo, .insignia.generando { animation: none; } }
+
+/* Aspectos a mejorar */
+.mejora { border-left: 6px solid var(--c); }
+.mejora.flojo { --c: #e11d48; } .mejora.mejorable { --c: #f59e0b; } .mejora.bien { --c: #10b981; }
+.barra-progreso { height: 10px; border-radius: 999px; background: var(--borde); overflow: hidden; }
+.barra-progreso > span { display: block; height: 100%; background: var(--c); border-radius: 999px; }
+.mejora-cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.mejora-cabecera strong { font-size: 1.05rem; }
+.mejora-pct { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.4rem; color: var(--c); }
+.mejora ul { margin: 0; padding-left: 18px; color: var(--suave); font-size: 0.9rem; }

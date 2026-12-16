@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { sb } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { Aviso, Cargando, Chips, Vacio } from '../components/comunes'
-import { CURSOS as CURSOS_EMOJI, emojiAsignatura, fraseDelDia, NIVELES_EMOJI } from '../lib/estilo'
+import { colorAsignatura, CURSOS as CURSOS_EMOJI, emojiAsignatura, fraseDelDia, NIVELES_EMOJI } from '../lib/estilo'
 
 const CURSOS = { 1: '1.º', 2: '2.º', 3: '3.º', 4: '4.º' }
 
@@ -54,7 +54,7 @@ export default function Inicio() {
       <div className="lista">
         {delCurso.length === 0 && <Vacio>Aún no tienes asignaturas de {CURSOS[curso]} curso.</Vacio>}
         {delCurso.map((m) => (
-          <Link key={m.id} to={`/asignatura/${m.id}`} className={`tarjeta fila asignatura curso-${m.asignaturas.curso}`}>
+          <Link key={m.id} to={`/asignatura/${m.id}`} className="tarjeta fila asignatura" style={colorAsignatura(matriculas.indexOf(m))}>
             <span className="tile-iniciales">{emojiAsignatura(m.asignaturas.nombre)}</span>
             <div>
               <strong>{m.asignaturas.nombre}</strong>

@@ -35,7 +35,11 @@ export default function RepasoTarjetas({ tarjetas, fechaExamen, onFin }) {
   async function responder(resultado) {
     const caja = resultado === 'mal' ? 1 : resultado === 'duda' ? t.caja_repaso : Math.min(5, t.caja_repaso + 1)
     const examen = fechaExamen ?? t.materiales?.matriculas?.fecha_examen
-    await sb.from('flashcards').update({ caja_repaso: caja, proximo_repaso: proximaFecha(caja, examen) }).eq('id', t.id)
+    await sb.from('flashcards').update({
+      caja_repaso: caja, proximo_repaso: proximaFecha(caja, examen),
+      aciertos: (t.aciertos || 0) + (resultado === 'bien' ? 1 : 0),
+      fallos: (t.fallos || 0) + (resultado === 'mal' ? 1 : 0),
+    }).eq('id', t.id)
     setResumen({ bien: resumen.bien + (resultado === 'bien' ? 1 : 0), mal: resumen.mal + (resultado === 'mal' ? 1 : 0) })
     setGirada(false)
     setI(i + 1)
